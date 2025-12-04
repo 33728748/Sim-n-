@@ -1,0 +1,152 @@
+import random
+
+# ==============================================================================
+# PARTE 1: ESTRUCTURA DEL MAPA
+# ==============================================================================
+
+class Celda:
+    """Representa una única celda en el mapa del juego (Terreno)."""
+    def __init__(self, x, y, tipo_terreno="Plano"):
+        self.x = x
+        self.y = y
+        self.tipo_terreno = tipo_terreno
+        self.ocupada_por = None # Referencia a la Unidad si hay una encima
+
+    def __str__(self):
+        """Representación de la celda para depuración."""
+        return f"({self.x},{self.y}) - {self.tipo_terreno}"
+
+class Mapa:
+    """El contenedor principal, equivalente al 'Repositorio' de GitHub."""
+    def __init__(self, ancho=10, alto=10):
+        self.ancho = ancho
+        self.alto = alto
+        # Inicializar una grilla de celdas
+        self.grilla = [[Celda(x, y) for x in range(ancho)] for y in range(alto)]
+        print(f"🌍 Mapa de {ancho}x{alto} creado.")
+        
+        # Simular algunos terrenos especiales
+        self.grilla[2][3].tipo_terreno = "Bosque"
+        self.grilla[7][8].tipo_terreno = "Colina"
+        self.grilla[0][0].tipo_terreno = "Base"
+
+    def obtener_celda(self, x, y):
+        """Devuelve la celda en las coordenadas especificadas, si están dentro del límite."""
+        if 0 <= x < self.ancho and 0 <= y < self.alto:
+            return self.grilla[y][x]
+        return None
+
+# ==============================================================================
+# PARTE 2: LA PIEZA MOVIBLE (UNIDAD ESTRATÉGICA)
+# ==============================================================================
+
+class Unidad:
+    """La pieza clave 'movible' del juego de estrategia."""
+    def __init__(self, nombre, hp, movimiento, x_inicio, y_inicio):
+        self.nombre = nombre
+        self.hp = hp
+        self.movimiento_base = movimiento # Cuántas celdas puede moverse por turno
+        self.x = x_inicio
+        self.y = y_inicio
+
+    def mostrar_estado(self):
+        """Muestra la posición y salud."""
+        return f"[{self.nombre}] HP: {self.hp} | Posición: ({self.x},{self.y})"
+
+    def calcular_costo_movimiento(self, celda_destino):
+        """Calcula cuánto cuesta moverse a un tipo de terreno específico (Estrategia 'fina')."""
+        costos = {
+            "Plano": 1,
+            "Bosque": 2,  # Cuesta más moverse por el bosque
+            "Colina": 1,
+            "Base": 1
+        }
+        return costos.get(celda_destino.tipo_terreno, 1)
+
+    def intentar_mover(self, mapa, nuevo_x, nuevo_y):
+        """Lógica estratégica para mover la unidad."""
+        celda_actual = mapa.obtener_celda(self.x, self.y)
+        celda_destino = mapa.obtener_celda(nuevo_x, nuevo_y)
+
+        if not celda_destino:
+            print("❌ ERROR: Movimiento fuera del límite del mapa.")
+            return False
+
+        if celda_destino.ocupada_por:
+            print("❌ ERROR: La celda de destino ya está ocupada.")
+            return False
+
+        # Calcular la distancia de Manhattan (movimiento sin obstáculos)
+        distancia = abs(nuevo_x - self.x) + abs(nuevo_y - self.y)
+        
+        # Estrategia Fina: Calcular el costo real
+        costo_real = distancia * self.calcular_costo_movimiento(celda_destino)
+        
+        if costo_real > self.movimiento_base:
+            print(f"❌ ERROR: Distancia (Costo: {costo_real}) excede el movimiento ({self.movimiento_base}).")
+            return False
+        
+        # Ejecutar el movimiento
+        
+        # 1. Liberar la celda anterior
+        if celda_actual:
+             celda_actual.ocupada_por = None
+             
+        # 2. Actualizar la posición de la unidad
+        self.x = nuevo_x
+        self.y = nuevo_y
+        
+        # 3. Ocupar la nueva celda
+        celda_destino.ocupada_por = self
+        
+        print(f"✅ {self.nombre} movido a ({self.x},{self.y}). Costo de Movimiento: {costo_real}.")
+        return True
+
+# ==============================================================================
+# PARTE 3: SIMULACIÓN DE JUEGO (COMO SI FUERA EN VIVO)
+# ==============================================================================
+
+def simular_juego_movil():
+    """Inicializa el mapa y la unidad, y simula acciones de movimiento."""
+    print("=============================================")
+    print("⚔️ SIMULACIÓN DE ESTRATEGIA EN GRANDE ⚔️")
+    print("=============================================")
+    
+    # 1. Crear el Mapa (Repositorio)
+    mapa_principal = Mapa(ancho=10, alto=10)
+    
+    # 2. Crear las Unidades (Piezas movibles)
+    # Una unidad tiene 3 de movimiento (base)
+    tanque_pesado = Unidad("Tanque Pesado", hp=150, movimiento=3, x_inicio=0, y_inicio=0)
+    
+    # Inicializar la posición de la celda
+    mapa_principal.grilla[0][0].ocupada_por = tanque_pesado
+    
+    print("\n--- INICIO ---")
+    print(tanque_pesado.mostrar_estado())
+    print(mapa_principal.obtener_celda(0, 0))
+    
+    # --- TURNO 1: Movimiento Estratégico ---
+    print("\n--- Intento de Movimiento 1: Avanzar a un Terreno Plano ---")
+    # Mover de (0,0) a (1,0). Distancia: 1. Costo: 1 (Plano). OK.
+    tanque_pesado.intentar_mover(mapa_principal, 1, 0)
+    print(tanque_pesado.mostrar_estado()) 
+
+    # --- TURNO 2: Movimiento de Alto Costo ---
+    print("\n--- Intento de Movimiento 2: Moverse al Bosque ---")
+    # Mover de (1,0) a (2,3). Distancia de Manhattan: (2-1) + (3-0) = 4.
+    # Costo de Bosque es 2. Costo Real: 4 * 2 = 8.
+    # El movimiento_base es 3. ¡FALLARÁ!
+    tanque_pesado.intentar_mover(mapa_principal, 2, 3) 
+    print(tanque_pesado.mostrar_estado())
+    
+    # --- TURNO 3: Movimiento Múltiple Sencillo ---
+    print("\n--- Intento de Movimiento 3: Moverse cerca ---")
+    # Mover de (1,0) a (3,1). Distancia de Manhattan: (3-1) + (1-0) = 3.
+    # Costo de Plano es 1. Costo Real: 3 * 1 = 3. OK.
+    tanque_pesado.intentar_mover(mapa_principal, 3, 1)
+    print(tanque_pesado.mostrar_estado())
+
+# Ejecutar la simulación
+if __name__ == "__main__":
+    simular_juego_movil()
